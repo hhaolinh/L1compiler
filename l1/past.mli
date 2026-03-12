@@ -14,15 +14,17 @@ type type_expr =
    | TEproduct of type_expr * type_expr
    | TEunion of type_expr * type_expr
 
-type oper = ADD | MUL | DIV | SUB
+type oper = ADD | MUL | DIV | SUB | EQ | NEQ | LE | LT | GE | GT | AND | OR 
 
-type unary_oper = NEG 
+type unary_oper = NEG | NOT
 
 type expr = 
        | Integer of loc * int
        | UnaryOp of loc * unary_oper * expr
        | Op of loc * expr * oper * expr
-	   | Seq of loc * (expr list)
+       | Seq of loc * (expr list)
+       | Bool of loc * bool
+       | If of loc * expr * expr * expr
 
 val loc_of_expr : expr -> loc 
 val string_of_loc : loc -> string 

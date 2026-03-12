@@ -23,61 +23,72 @@ type address = int
 type store = address -> value 
 
 and value = 
-     | INT of int 
+     | INT of int
+     | BOOL of bool
 
 type env = var -> value 
 
 type binding = var * value
-
 type bindings = binding list
 
-(* auxiliary functions *) 
-
 let rec string_of_value = function 
-     | INT n -> string_of_int n 
+     | INT n -> string_of_int n
+     | BOOL b -> string_of_bool b
     
-(* update : (env * binding) -> env 
-   update : (store * (address * value)) -> store
-*) 
 let update(env, (x, v)) = fun y -> if x = y then v else env y
 
 let readint () = let _ = print_string "input> " in read_int() 
 
 let do_unary = function 
-  | (NEG,  INT m)  -> INT (-m)
+  | (NEG, INT m)   -> INT (-m)
+  | (NOT, BOOL b)  -> BOOL (not b)
   | (op, _) -> complain ("malformed unary operator: " ^ (string_of_unary_oper op))
 
 let do_oper = function 
-  | (ADD,  INT m,   INT n)  -> INT (m + n)
-  | (SUB,  INT m,   INT n)  -> INT (m - n)
-  | (MUL,  INT m,   INT n)  -> INT (m * n)
-  | (DIV,  INT m,   INT n)  -> INT (m / n)
-  | (op, _, _)  -> complain ("malformed binary operator: " ^ (string_of_oper op))
+  | (ADD, INT m, INT n)  -> INT (m + n)
+  | (SUB, INT m, INT n)  -> INT (m - n)
+  | (MUL, INT m, INT n)  -> INT (m * n)
+  | (DIV, INT m, INT n)  -> INT (m / n)
 
-(*
-    interpret : (expr * env * store) -> (value * store) 
-              : (expr * (var -> value) * address -> value) -> value
-*) 
+  | (EQ,  INT m, INT n)  -> BOOL (m = n)
+  | (NEQ, INT m, INT n)  -> BOOL (m <> n)
+  | (LT,  INT m, INT n)  -> BOOL (m < n)
+  | (LE,  INT m, INT n)  -> BOOL (m <= n)
+  | (GT,  INT m, INT n)  -> BOOL (m > n)
+  | (GE,  INT m, INT n)  -> BOOL (m >= n)
+
+  | (EQ,  BOOL b1, BOOL b2) -> BOOL (b1 = b2)
+  | (NEQ, BOOL b1, BOOL b2) -> BOOL (b1 <> b2)
+  | (AND, BOOL b1, BOOL b2) -> BOOL (b1 && b2)
+  | (OR,  BOOL b1, BOOL b2) -> BOOL (b1 || b2)
+
+  | (op, _, _) -> complain ("malformed binary operator: " ^ (string_of_oper op))
+
 let rec interpret (e, env, store) = 
     match e with 
-	| Integer n        -> (INT n, store) 
-    | Op(e1, op, e2)   -> let (v1, store1) = interpret(e1, env, store) in 
-                          let (v2, store2) = interpret(e2, env, store1) in (do_oper(op, v1, v2), store2) 
-    | Seq [e]          -> interpret (e, env, store)
-    | Seq (e :: rest)  -> let (_,  store1) = interpret(e, env, store) 
-                          in interpret(Seq rest, env, store1) 
+    | Integer n        -> (INT n, store) 
+    | Bool b           -> (BOOL b, store)
+    | UnaryOp(op, e)   ->
+        let (v, store1) = interpret (e, env, store) in
+        (do_unary (op, v), store1)
+    | Op(e1, op, e2)   ->
+        let (v1, store1) = interpret (e1, env, store) in 
+        let (v2, store2) = interpret (e2, env, store1) in
+        (do_oper(op, v1, v2), store2)
+    | If(e1, e2, e3)   ->
+        let (v1, store1) = interpret (e1, env, store) in
+        begin match v1 with
+        | BOOL true  -> interpret (e2, env, store1)
+        | BOOL false -> interpret (e3, env, store1)
+        | _ -> complain "if condition is not a boolean"
+        end
+    | Seq [e]         -> interpret (e, env, store)
+    | Seq (e :: rest) ->
+        let (_, store1) = interpret (e, env, store) in 
+        interpret (Seq rest, env, store1)
+    | Seq []          -> complain "empty sequence"
 
-(* env_empty : env *) 
 let empty_env = fun x -> complain (x ^ " is not defined!\n")
-
-(* store_empty : env *) 
 let empty_store = fun x -> complain ((string_of_int x) ^ " is not allocated!\n")
 
-(* interpret_top_level : expr -> value *) 
-let interpret_top_level e = let (v, _) = interpret(e, empty_env, empty_store) in v 
-    
-
-
-      
-    
-    
+let interpret_top_level e = let (v, _) = interpret (e, empty_env, empty_store) in v

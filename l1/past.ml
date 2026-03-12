@@ -18,15 +18,17 @@ type type_expr =
 
 type formals = (var * type_expr) list
 
-type oper = ADD | MUL | DIV | SUB 
+type oper = ADD | MUL | DIV | SUB | EQ | NEQ | LE | LT | GE | GT | AND | OR
 
-type unary_oper = NEG 
+type unary_oper = NEG | NOT
 
 type expr = 
        | Integer of loc * int
        | UnaryOp of loc * unary_oper * expr
        | Op of loc * expr * oper * expr
        | Seq of loc * (expr list)
+       | Bool of loc * bool
+       | If of loc * expr * expr * expr
 
 
 and lambda = var * type_expr * expr 
@@ -35,7 +37,9 @@ let  loc_of_expr = function
     | Integer (loc, _)              -> loc 
     | UnaryOp(loc, _, _)            -> loc 
     | Op(loc, _, _, _)              -> loc 
-	| Seq(loc, _)                   -> loc
+	  | Seq(loc, _)                   -> loc
+    | Bool(loc, _)                  -> loc 
+    | If(loc, _, _, _)              -> loc
 
 
 let string_of_loc loc = 
@@ -61,12 +65,21 @@ let rec pp_type = function
 
 let pp_uop = function 
   | NEG -> "-" 
+  | NOT -> "NOT"
 
 let pp_bop = function 
   | ADD -> "+" 
   | MUL  -> "*" 
   | DIV  -> "/" 
   | SUB -> "-" 
+  | EQ -> "="
+  | NEQ -> "<>"
+  | LE -> "<="
+  | LT -> "<"
+  | GE -> ">="
+  | GT -> ">"
+  | AND -> "AND"
+  | OR -> "OR"
 
 let string_of_oper = pp_bop 
 let string_of_unary_oper = pp_uop 
@@ -84,6 +97,8 @@ let rec pp_expr ppf = function
     | Seq (_, [])         -> () 
     | Seq (_, [e])        -> pp_expr ppf e 
     | Seq (l, e :: rest)  -> fprintf ppf "%a; %a" pp_expr e pp_expr (Seq(l, rest))	
+    | Bool (_, b)         -> fstring ppf (string_of_bool b)
+    | If (_ , e1, e2, e3) -> fprintf ppf "IF %a THEN %a ELSE %a" pp_expr e1 pp_expr e2 pp_expr e3
 
 let print_expr e = 
     let _ = pp_expr std_formatter e
@@ -98,12 +113,21 @@ let eprint_expr e =
 
 let string_of_uop = function 
   | NEG -> "NEG" 
+  | NOT -> "NOT"
 
 let string_of_bop = function 
   | ADD -> "ADD" 
   | MUL  -> "MUL" 
   | DIV  -> "DIV" 
   | SUB -> "SUB"
+  | EQ -> "EQ"
+  | NEQ -> "NEQ"
+  | LE -> "LE"
+  | LT -> "LT"
+  | GE -> "GE"
+  | GT -> "GT"
+  | AND -> "AND"
+  | OR -> "OR"
 
 let mk_con con l = 
     let rec aux carry = function 
@@ -126,6 +150,8 @@ let rec string_of_expr = function
     | UnaryOp(_, op, e)   -> mk_con "UnaryOp" [string_of_uop op; string_of_expr e]
     | Op(_, e1, op, e2)   -> mk_con "Op" [string_of_expr e1; string_of_bop op; string_of_expr e2]
     | Seq (_, el)         -> mk_con "Seq" [string_of_expr_list el]
+    | Bool (_, b)       -> mk_con "Bool" [string_of_bool b]
+    | If (_, e1, e2, e3) -> mk_con "If" [string_of_expr e1; string_of_expr e2; string_of_expr e3]
 
 
 and string_of_expr_list = function 
